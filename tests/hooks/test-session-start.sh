@@ -75,7 +75,7 @@ function fail(message) {
 const shape = process.env.EXPECT_SHAPE;
 let context;
 
-if (shape === "nested") {
+if (shape === "nested" || shape === "nested-empty") {
   if (!hasOwn(payload, "hookSpecificOutput")) {
     fail("missing hookSpecificOutput");
   }
@@ -116,7 +116,18 @@ if (shape === "nested") {
   fail(`unknown expected shape: ${shape}`);
 }
 
-if (typeof context !== "string" || context.trim() === "") {
+if (typeof context !== "string") {
+  fail("injected context was not a string");
+}
+
+if (shape === "nested-empty") {
+  if (context !== "") {
+    fail("expected empty injected context");
+  }
+  process.exit(0);
+}
+
+if (context.trim() === "") {
   fail("injected context was empty");
 }
 
@@ -156,10 +167,12 @@ assert_command_output \
 
 codex_home="$(make_home codex-plugin-hooks)"
 codex_data="$TEST_ROOT/codex-plugin-hooks/data"
+codex_project="$TEST_ROOT/codex-plugin-hooks/project"
+mkdir -p "$codex_project"
 mkdir -p "$codex_data"
 assert_command_output \
-    "Codex plugin hooks use dedicated script and emit nested SessionStart additionalContext" \
-    "nested" \
+    "Codex plugin hook is inactive without project opt-in" \
+    "nested-empty" \
     "" \
     "" \
     "$codex_home" \
@@ -167,10 +180,91 @@ assert_command_output \
     CLAUDE_PLUGIN_DATA="$codex_data" \
     PLUGIN_ROOT="$REPO_ROOT" \
     CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
-    bash "$CODEX_HOOK_UNDER_TEST"
+    bash -c 'cd "$1" && bash "$2"' _ "$codex_project" "$CODEX_HOOK_UNDER_TEST"
+
+codex_enabled_home="$(make_home codex-plugin-hooks-enabled)"
+codex_enabled_data="$TEST_ROOT/codex-plugin-hooks-enabled/data"
+codex_enabled_project="$TEST_ROOT/codex-plugin-hooks-enabled/project"
+mkdir -p "$codex_enabled_project/.superpowers" "$codex_enabled_data"
+touch "$codex_enabled_project/.superpowers/enabled"
+assert_command_output \
+    "Codex plugin hook injects context when project opts in" \
+    "nested" \
+    "Project Superpowers policy:" \
+    "" \
+    "$codex_enabled_home" \
+    PLUGIN_DATA="$codex_enabled_data" \
+    CLAUDE_PLUGIN_DATA="$codex_enabled_data" \
+    PLUGIN_ROOT="$REPO_ROOT" \
+    CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
+    bash -c 'cd "$1" && bash "$2"' _ "$codex_enabled_project" "$CODEX_HOOK_UNDER_TEST"
+
+codex_config_home="$(make_home codex-plugin-hooks-config)"
+codex_config_data="$TEST_ROOT/codex-plugin-hooks-config/data"
+codex_config_project="$TEST_ROOT/codex-plugin-hooks-config/project"
+mkdir -p "$codex_config_project/.superpowers" "$codex_config_data"
+cat > "$codex_config_project/.superpowers/config.json" <<'JSON'
+{
+  "enabled": true,
+  "mode": "advisory",
+  "tdd": "recommended",
+  "worktrees": "ask",
+  "subagents": "ask",
+  "docsDir": "docs/superpowers"
+}
+JSON
+assert_command_output \
+    "Codex plugin hook injects configured advisory policy" \
+    "nested" \
+    "mode: advisory" \
+    "" \
+    "$codex_config_home" \
+    PLUGIN_DATA="$codex_config_data" \
+    CLAUDE_PLUGIN_DATA="$codex_config_data" \
+    PLUGIN_ROOT="$REPO_ROOT" \
+    CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
+    bash -c 'cd "$1" && bash "$2"' _ "$codex_config_project" "$CODEX_HOOK_UNDER_TEST"
+
+codex_disabled_home="$(make_home codex-plugin-hooks-disabled)"
+codex_disabled_data="$TEST_ROOT/codex-plugin-hooks-disabled/data"
+codex_disabled_project="$TEST_ROOT/codex-plugin-hooks-disabled/project"
+mkdir -p "$codex_disabled_project/.superpowers" "$codex_disabled_data"
+touch "$codex_disabled_project/.superpowers/enabled" "$codex_disabled_project/.superpowers/disabled"
+assert_command_output \
+    "Codex plugin hook stays inactive when disabled marker is present" \
+    "nested-empty" \
+    "" \
+    "" \
+    "$codex_disabled_home" \
+    PLUGIN_DATA="$codex_disabled_data" \
+    CLAUDE_PLUGIN_DATA="$codex_disabled_data" \
+    PLUGIN_ROOT="$REPO_ROOT" \
+    CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
+    bash -c 'cd "$1" && bash "$2"' _ "$codex_disabled_project" "$CODEX_HOOK_UNDER_TEST"
+
+codex_env_disabled_home="$(make_home codex-plugin-hooks-env-disabled)"
+codex_env_disabled_data="$TEST_ROOT/codex-plugin-hooks-env-disabled/data"
+codex_env_disabled_project="$TEST_ROOT/codex-plugin-hooks-env-disabled/project"
+mkdir -p "$codex_env_disabled_project/.superpowers" "$codex_env_disabled_data"
+touch "$codex_env_disabled_project/.superpowers/enabled"
+assert_command_output \
+    "Codex plugin hook stays inactive when SUPERPOWERS_DISABLE is set" \
+    "nested-empty" \
+    "" \
+    "" \
+    "$codex_env_disabled_home" \
+    SUPERPOWERS_DISABLE=1 \
+    PLUGIN_DATA="$codex_env_disabled_data" \
+    CLAUDE_PLUGIN_DATA="$codex_env_disabled_data" \
+    PLUGIN_ROOT="$REPO_ROOT" \
+    CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
+    bash -c 'cd "$1" && bash "$2"' _ "$codex_env_disabled_project" "$CODEX_HOOK_UNDER_TEST"
 
 codex_wrapper_home="$(make_home codex-wrapper)"
 codex_wrapper_data="$TEST_ROOT/codex-wrapper/data"
+codex_wrapper_project="$TEST_ROOT/codex-wrapper/project"
+mkdir -p "$codex_wrapper_project/.superpowers"
+touch "$codex_wrapper_project/.superpowers/enabled"
 mkdir -p "$codex_wrapper_data"
 assert_command_output \
     "Codex wrapper path dispatches to dedicated script" \
@@ -182,7 +276,7 @@ assert_command_output \
     CLAUDE_PLUGIN_DATA="$codex_wrapper_data" \
     PLUGIN_ROOT="$REPO_ROOT" \
     CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
-    bash "$WRAPPER_UNDER_TEST" session-start-codex
+    bash -c 'cd "$1" && bash "$2" session-start-codex' _ "$codex_wrapper_project" "$WRAPPER_UNDER_TEST"
 
 cursor_home="$(make_home cursor)"
 assert_command_output \
@@ -217,9 +311,11 @@ assert_command_output \
     CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
     bash "$HOOK_UNDER_TEST"
 
-codex_legacy_home="$(make_home codex-legacy-warning-removed)"
-codex_legacy_data="$TEST_ROOT/codex-legacy-warning-removed/data"
-mkdir -p "$codex_legacy_home/.config/superpowers/skills" "$codex_legacy_data"
+codex_legacy_home="$(make_home codex-old-warning-removed)"
+codex_legacy_data="$TEST_ROOT/codex-old-warning-removed/data"
+codex_legacy_project="$TEST_ROOT/codex-old-warning-removed/project"
+mkdir -p "$codex_legacy_home/.config/superpowers/skills" "$codex_legacy_project/.superpowers" "$codex_legacy_data"
+touch "$codex_legacy_project/.superpowers/enabled"
 assert_command_output \
     "Codex SessionStart omits obsolete legacy custom-skill warning" \
     "nested" \
@@ -230,7 +326,7 @@ assert_command_output \
     CLAUDE_PLUGIN_DATA="$codex_legacy_data" \
     PLUGIN_ROOT="$REPO_ROOT" \
     CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
-    bash "$CODEX_HOOK_UNDER_TEST"
+    bash -c 'cd "$1" && bash "$2"' _ "$codex_legacy_project" "$CODEX_HOOK_UNDER_TEST"
 
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "STATUS: FAILED ($FAILURES failure(s))"

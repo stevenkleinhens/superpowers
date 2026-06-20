@@ -23,7 +23,7 @@ After you've signed off on the design, your agent puts together an implementatio
 
 Next up, once you say "go", it launches a *subagent-driven-development* process, having agents work through each engineering task, inspecting and reviewing their work, and continuing forward. It's not uncommon for your agent to work autonomously for a couple hours at a time without deviating from the plan you put together.
 
-There's a bunch more to it, but that's the core of the system. And because the skills trigger automatically, you don't need to do anything special. Your coding agent just has Superpowers.
+There's a bunch more to it, but that's the core of the system. And because the skills trigger automatically in enabled environments, you don't need to do anything special once Superpowers is active.
 
 ## Commercial Services
 
@@ -97,6 +97,23 @@ Superpowers is available via the [official Codex plugin marketplace](https://git
   ```
 
 - Select `Install Plugin`.
+
+#### Codex selective activation
+
+In this Codex-focused fork, the Codex SessionStart hook is inactive by default. Enable Superpowers per project by creating `.superpowers/enabled`, or by adding `.superpowers/config.json`:
+
+```json
+{
+  "enabled": true,
+  "mode": "advisory",
+  "tdd": "recommended",
+  "worktrees": "ask",
+  "subagents": "ask",
+  "docsDir": "docs/superpowers"
+}
+```
+
+Disable it again with `.superpowers/disabled` or `SUPERPOWERS_DISABLE=1`. Advisory mode treats Superpowers as the recommended workflow for substantial coding work, while keeping small questions and direct user instructions lightweight.
 
 ### Cursor
 
@@ -215,7 +232,7 @@ The Pi package loads the Superpowers skills and a small extension that injects t
 
 7. **finishing-a-development-branch** - Activates when tasks complete. Verifies tests, presents options (merge/PR/keep/discard), cleans up worktree.
 
-**The agent checks for relevant skills before any task.** Mandatory workflows, not suggestions.
+**The agent checks for relevant skills before substantial work.** In advisory mode, workflows are strong defaults rather than absolute mandates.
 
 ## What's Inside
 

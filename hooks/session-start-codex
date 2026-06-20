@@ -6,8 +6,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-using_superpowers_content=$(cat "${PLUGIN_ROOT}/skills/using-superpowers/SKILL.md" 2>&1 || echo "Error reading using-superpowers skill")
-
 escape_for_json() {
     local s="$1"
     s="${s//\\/\\\\}"
@@ -18,9 +16,108 @@ escape_for_json() {
     printf '%s' "$s"
 }
 
-using_superpowers_escaped=$(escape_for_json "$using_superpowers_content")
-session_context="<EXTREMELY_IMPORTANT>\nYou have superpowers.\n\n**Below is the full content of your 'superpowers:using-superpowers' skill - your introduction to using skills. For all other skills, follow the Codex skill-loading instructions in that skill:**\n\n${using_superpowers_escaped}\n</EXTREMELY_IMPORTANT>"
+json_output() {
+    local context="$1"
+    local context_escaped
+    context_escaped=$(escape_for_json "$context")
+    printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$context_escaped" | cat
+}
 
-printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context" | cat
+truthy() {
+    case "${1:-}" in
+        1|true|TRUE|yes|YES|on|ON) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+find_project_root() {
+    git rev-parse --show-toplevel 2>/dev/null || pwd
+}
+
+config_value() {
+    local file="$1"
+    local key="$2"
+    python3 - "$file" "$key" <<'PY' 2>/dev/null || true
+import json
+import sys
+
+path, key = sys.argv[1], sys.argv[2]
+try:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+except Exception:
+    sys.exit(0)
+
+value = data.get(key)
+if isinstance(value, bool):
+    print("true" if value else "false")
+elif value is not None:
+    print(value)
+PY
+}
+
+if truthy "${SUPERPOWERS_DISABLE:-}"; then
+    json_output ""
+    exit 0
+fi
+
+project_root="$(find_project_root)"
+superpowers_dir="${project_root}/.superpowers"
+config_file="${superpowers_dir}/config.json"
+
+if [ -e "${superpowers_dir}/disabled" ]; then
+    json_output ""
+    exit 0
+fi
+
+enabled="false"
+if [ -f "$config_file" ]; then
+    config_enabled="$(config_value "$config_file" enabled)"
+    case "$config_enabled" in
+        true) enabled="true" ;;
+        false) enabled="false" ;;
+    esac
+fi
+
+if [ -e "${superpowers_dir}/enabled" ]; then
+    enabled="true"
+fi
+
+if [ "$enabled" != "true" ]; then
+    json_output ""
+    exit 0
+fi
+
+mode="$(config_value "$config_file" mode)"
+tdd="$(config_value "$config_file" tdd)"
+worktrees="$(config_value "$config_file" worktrees)"
+subagents="$(config_value "$config_file" subagents)"
+docs_dir="$(config_value "$config_file" docsDir)"
+
+mode="${mode:-advisory}"
+tdd="${tdd:-recommended}"
+worktrees="${worktrees:-ask}"
+subagents="${subagents:-ask}"
+docs_dir="${docs_dir:-docs/superpowers}"
+
+using_superpowers_content=$(cat "${PLUGIN_ROOT}/skills/using-superpowers/SKILL.md" 2>&1 || echo "Error reading using-superpowers skill")
+session_context="<EXTREMELY_IMPORTANT>
+You have superpowers for this project because ${superpowers_dir} opts in.
+
+Project Superpowers policy:
+- mode: ${mode}
+- tdd: ${tdd}
+- worktrees: ${worktrees}
+- subagents: ${subagents}
+- docsDir: ${docs_dir}
+
+If mode is advisory, treat Superpowers workflows as the default recommendation for substantial coding work, not as a mandate for every small answer. User instructions and project instructions take priority. Do not create worktrees or dispatch subagents without matching tool support and user consent when the policy says ask.
+
+**Below is the full content of your 'superpowers:using-superpowers' skill - your introduction to using skills. For all other skills, follow the Codex skill-loading instructions in that skill:**
+
+${using_superpowers_content}
+</EXTREMELY_IMPORTANT>"
+
+json_output "$session_context"
 
 exit 0

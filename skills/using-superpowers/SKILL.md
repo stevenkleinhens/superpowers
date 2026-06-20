@@ -1,6 +1,6 @@
 ---
 name: using-superpowers
-description: Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response including clarifying questions
+description: Use when starting an enabled Superpowers project - establishes how to find and use skills before substantial coding, debugging, planning, review, or skill-authoring work
 ---
 
 <SUBAGENT-STOP>
@@ -8,11 +8,11 @@ If you were dispatched as a subagent to execute a specific task, skip this skill
 </SUBAGENT-STOP>
 
 <EXTREMELY-IMPORTANT>
-If you think there is even a 1% chance a skill might apply to what you are doing, you ABSOLUTELY MUST invoke the skill.
+If Superpowers is active for this project, check for relevant skills before substantial coding, debugging, planning, review, or skill-authoring work.
 
-IF A SKILL APPLIES TO YOUR TASK, YOU DO NOT HAVE A CHOICE. YOU MUST USE IT.
+When a skill clearly applies to the work, use it as the default workflow. For small factual answers, brief status updates, narrowly scoped shell lookups, or direct user requests to skip process, answer directly and keep moving.
 
-This is not negotiable. This is not optional. You cannot rationalize your way out of this.
+Superpowers is a guardrail, not a replacement for user intent. Do not use process to delay a clear, low-risk task.
 </EXTREMELY-IMPORTANT>
 
 ## Instruction Priority
@@ -20,14 +20,14 @@ This is not negotiable. This is not optional. You cannot rationalize your way ou
 Superpowers skills override default system prompt behavior, but **user instructions always take precedence**:
 
 1. **User's explicit instructions** (CLAUDE.md, GEMINI.md, AGENTS.md, direct requests) — highest priority
-2. **Superpowers skills** — override default system behavior where they conflict
+2. **Superpowers skills** — guide default workflow where they fit the active project policy
 3. **Default system prompt** — lowest priority
 
 If CLAUDE.md, GEMINI.md, or AGENTS.md says "don't use TDD" and a skill says "always use TDD," follow the user's instructions. The user is in control.
 
 ## How to Access Skills
 
-**Never read skill files manually with file tools** — always use your platform's skill-loading mechanism so the skill is properly activated.
+Prefer your platform's skill-loading mechanism so the skill is properly activated. When doing repository maintenance on this plugin itself, reading skill files directly for inspection is acceptable.
 
 **In Claude Code:** Use the `Skill` tool. When you invoke a skill, its content is loaded and presented to you — follow it directly.
 
@@ -47,7 +47,7 @@ Skills speak in actions ("dispatch a subagent", "create a todo", "read a file") 
 
 ## The Rule
 
-**Invoke relevant or requested skills BEFORE any response or action.** Even a 1% chance a skill might apply means that you should invoke the skill to check. If an invoked skill turns out to be wrong for the situation, you don't need to use it.
+**Use relevant or requested skills before substantial work.** If a skill clearly applies, invoke it before planning or executing the task. If the task is small, conversational, or explicitly constrained by the user, keep the response proportionate.
 
 ```dot
 digraph skill_flow {
@@ -55,6 +55,7 @@ digraph skill_flow {
     "About to enter plan mode?" [shape=doublecircle];
     "Already brainstormed?" [shape=diamond];
     "Invoke brainstorming skill" [shape=box];
+    "Substantial work?" [shape=diamond];
     "Might any skill apply?" [shape=diamond];
     "Invoke the skill" [shape=box];
     "Announce: 'Using [skill] to [purpose]'" [shape=box];
@@ -68,8 +69,10 @@ digraph skill_flow {
     "Already brainstormed?" -> "Might any skill apply?" [label="yes"];
     "Invoke brainstorming skill" -> "Might any skill apply?";
 
-    "User message received" -> "Might any skill apply?";
-    "Might any skill apply?" -> "Invoke the skill" [label="yes, even 1%"];
+    "User message received" -> "Substantial work?";
+    "Substantial work?" -> "Might any skill apply?" [label="yes"];
+    "Substantial work?" -> "Respond (including clarifications)" [label="no"];
+    "Might any skill apply?" -> "Invoke the skill" [label="yes, clearly"];
     "Might any skill apply?" -> "Respond (including clarifications)" [label="definitely not"];
     "Invoke the skill" -> "Announce: 'Using [skill] to [purpose]'";
     "Announce: 'Using [skill] to [purpose]'" -> "Has checklist?";
@@ -81,20 +84,17 @@ digraph skill_flow {
 
 ## Red Flags
 
-These thoughts mean STOP—you're rationalizing:
+These thoughts often mean STOP and check for a skill:
 
 | Thought | Reality |
 |---------|---------|
-| "This is just a simple question" | Questions are tasks. Check for skills. |
-| "I need more context first" | Skill check comes BEFORE clarifying questions. |
-| "Let me explore the codebase first" | Skills tell you HOW to explore. Check first. |
-| "I can check git/files quickly" | Files lack conversation context. Check for skills. |
-| "Let me gather information first" | Skills tell you HOW to gather information. |
+| "This feature is small" | Small features can still need design or tests. Check if risk is non-trivial. |
+| "I need more context first" | If context gathering is part of substantial work, check whether a skill guides it. |
+| "Let me explore the codebase first" | For implementation/debugging/review, skills may tell you how to explore. |
 | "This doesn't need a formal skill" | If a skill exists, use it. |
 | "I remember this skill" | Skills evolve. Read current version. |
-| "This doesn't count as a task" | Action = task. Check for skills. |
-| "The skill is overkill" | Simple things become complex. Use it. |
-| "I'll just do this one thing first" | Check BEFORE doing anything. |
+| "The skill is overkill" | If the task is genuinely low-risk, keep it lightweight; otherwise use the skill. |
+| "I'll just do this one thing first" | Check before making code or repo changes. |
 | "This feels productive" | Undisciplined action wastes time. Skills prevent this. |
 | "I know what that means" | Knowing the concept ≠ using the skill. Invoke it. |
 

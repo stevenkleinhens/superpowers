@@ -12,10 +12,10 @@ Skills speak in actions ("dispatch a subagent", "create a todo", "read a file").
 | Fetch a URL | `shell` with `curl` / `wget` — Codex has no native fetch tool |
 | Search the web | `web_search` (enabled by default; configurable in `config.toml` via the top-level `web_search` setting — `live`, `cached`, or `disabled`) |
 | Invoke a skill | Skills load natively — just follow the instructions |
-| Dispatch a subagent (`Subagent (general-purpose):` template) | `spawn_agent` (see [Subagent dispatch requires multi-agent support](#subagent-dispatch-requires-multi-agent-support)) |
-| Multiple parallel dispatches | Multiple `spawn_agent` calls in one response |
-| Wait for subagent result | `wait_agent` |
-| Free up subagent slot when done | `close_agent` |
+| Dispatch a subagent (`Subagent (general-purpose):` template) | `spawn_agent`, when multi-agent support is available (see [Subagent dispatch requires multi-agent support](#subagent-dispatch-requires-multi-agent-support)) |
+| Multiple parallel dispatches | Multiple `spawn_agent` calls in one response, when available |
+| Wait for subagent result | `wait_agent`, when available |
+| Free up subagent slot when done | `close_agent`, when available |
 | Task tracking ("create a todo", "mark complete") | `update_plan` |
 
 ## Instructions file
@@ -36,6 +36,8 @@ multi_agent = true
 ```
 
 This enables `spawn_agent`, `wait_agent`, and `close_agent` for skills like `dispatching-parallel-agents` and `subagent-driven-development`.
+
+If those tools are not available in the current Codex session, do not invent a subagent workflow. Use `executing-plans` or a normal sequential implementation, and state that the multi-agent path is unavailable.
 
 Legacy note: Codex builds before `rust-v0.115.0` exposed spawned-agent
 waiting as `wait`. Current Codex uses `wait_agent` for spawned agents. The
@@ -58,6 +60,29 @@ BRANCH=$(git branch --show-current)
 
 See `using-git-worktrees` Step 0 and `finishing-a-development-branch`
 Step 1 for how each skill uses these signals.
+
+## Selective Project Activation
+
+For the Codex plugin hook, Superpowers is inactive by default unless the current project opts in:
+
+- Enable with `.superpowers/enabled`.
+- Or enable with `.superpowers/config.json` containing `{ "enabled": true }`.
+- Disable with `.superpowers/disabled` or the environment variable `SUPERPOWERS_DISABLE=1`.
+
+Optional config keys:
+
+```json
+{
+  "enabled": true,
+  "mode": "advisory",
+  "tdd": "recommended",
+  "worktrees": "ask",
+  "subagents": "ask",
+  "docsDir": "docs/superpowers"
+}
+```
+
+In `advisory` mode, Superpowers workflows are the default recommendation for substantial coding work, not a mandate for small questions or direct user requests.
 
 ## Codex App Finishing
 
